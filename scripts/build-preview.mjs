@@ -41,7 +41,7 @@ if (!checkScenes()) {
 
 const script = {
   $mulmocast: { version: "1.1" },
-  title: "drone-safety-videos — asset preview",
+  title: "safety-training-videos — asset preview",
   description: "Silent preview of the shared 3D assets: drone, crash-test dummy, ground, measuring marks and contact detection.",
   lang: "ja",
   canvasSize: CANVAS,

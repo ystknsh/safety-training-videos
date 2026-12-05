@@ -1,5 +1,5 @@
 {
-  "name": "drone-safety-videos",
+  "name": "safety-training-videos",
   "packageManager": "yarn@4.12.0",
   "private": true,
   "devDependencies": {

@@ -5,9 +5,9 @@ __metadata:
   version: 8
   cacheKey: 10c0
 
-"drone-safety-videos@workspace:.":
+"safety-training-videos@workspace:.":
   version: 0.0.0-use.local
-  resolution: "drone-safety-videos@workspace:."
+  resolution: "safety-training-videos@workspace:."
   dependencies:
     three: "npm:0.147.0"
   languageName: unknown
