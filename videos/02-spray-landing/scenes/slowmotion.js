@@ -7,7 +7,7 @@ const SLOW_CLOCK = [[0, -0.6], [4.1, 0], [7.9, EV.stickCentre], [13.3, EV.spinUp
 // Event second at which each log line (g0..g6) appears.
 const LOG_AT = [0, EV.stickCentre, EV.spinUp[0] + 0.6, EV.stickMin, EV.lineChange, EV.surge[1], EV.tilt[0]];
 const ROLL_ZOOM = 5;
-const LINE_ARROW = { dx: 40, dy: 120 };
+const LINE_ARROW = { dx: 170, dy: 50 };   // to the right of the target, clear of the log above it
 
 function showLog(te) {
   LOG_AT.forEach((at, i) => { el(`g${i}`).style.opacity = clamp01((te - at) / 0.15); });
@@ -22,7 +22,7 @@ const SCENE = {
   update: (world, t) => stageAt(world, t),
   view(stage, world, t) {
     const te = world.clock(t);
-    orbit(stage, new THREE.Vector3(-1.6, 0.7, 0.2), 8.2, lerp(28, 14, t / D), 20);
+    orbit(stage, new THREE.Vector3(-1.6, 1.6, 0.2), 8.2, lerp(28, 14, t / D), 20);   // raised: the 4 m mark sits below the log
     el('tc').textContent = `T+${Math.max(0, te).toFixed(1)}s`;
     showRc(te, { rollZoom: ROLL_ZOOM });
     showLog(te);

@@ -90,7 +90,7 @@ function collidersOf(root) {
 function lowestY(shape) {
   if (shape.kind === 'capsule') return Math.min(shape.a.y, shape.b.y) - shape.r;
   if (shape.kind === 'disc') {
-    const tilt = Math.abs(shape.axis.y);
+    const tilt = Math.min(1, Math.abs(shape.axis.y));   // rounding can push a unit axis just past 1
     return shape.centre.y - shape.R * Math.sqrt(1 - tilt * tilt) - shape.halfThickness * tilt;
   }
   const axes = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)].map((v) => v.applyQuaternion(shape.rotation));
