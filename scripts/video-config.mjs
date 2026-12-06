@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT } from "./preview-config.mjs";
 
-export const VIDEO_IDS = ["01-hand-grab"];
+export const VIDEO_IDS = ["01-hand-grab", "02-spray-landing"];
 
 export async function loadVideo(id) {
   const dir = join(ROOT, "videos", id);

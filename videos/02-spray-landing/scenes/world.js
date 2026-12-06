@@ -1,0 +1,297 @@
+// The shared stage of video 02 (JTSB AA2026-1-1): a crop sprayer lands on the levee south of a rice paddy, speeds its
+// rotors back up, tips onto its left skid, slides west, swings round and its rotors reach the hands of the assistant
+// about 9 m away. Positions and the exact path are this model's; the times and figures are the flight record's.
+// World axes: +x = east, -z = north. Needs every asset file.
+
+const FIELD = {
+  paddyFrom_z: -1.6,                     // the paddy lies north of this line, the levee south of it
+  paddySize_m: [60, 40], paddyColor: 0x8d989f, rowColor: 0x7d878e, rowGap_m: 0.6, rowWidth_m: 0.06,
+};
+const PLACES = {
+  land: [0, 0],                          // x, z where the sprayer lands (the levee)
+  pilot: [-5.8, 3.6],                    // facing north (the paddy)
+  assistant: [-9.6, 1.25],               // the pilot's front left, about 9 m west of the landing spot
+};
+
+// The flight record, as seconds after the landing (05:38:05). Where the record gives a range, the motion spans it.
+const EV = {
+  slowDown: [0, 0.5],                    // the pilot lowers the rotor speed after landing
+  stickCentre: 1.4,                      // right stick back to the centre before the motors stopped
+  spinUp: [1.0, 3.0],                    // motor commands creep back up
+  stickMin: 3.1, rollInput: [3.0, 3.3], rollInput_pct: 8.6,
+  lineChange: 3.2,                       // "move the spray line 4 m left"
+  surge: [3.0, 3.3],                     // rotors 1-3 (right side) speed up
+  tilt: [4.0, 6.0], tilt_deg: 55,        // target roll 30° at 4.0 s, actual 55° at about 6.0 s
+  rotor5Breaks: 5.2,                     // rotor 5 (left) strikes the ground during the tilt: this model's moment
+  slide: [4.0, 6.9], slideSpeed_mps: 2.6, // builds while it scrapes on the left skid (about the 4 m line change by 6.9 s)
+  throttleMax: 6.9,                      // right stick from bottom to top
+  turn: [6.9, 7.7], yaw_deg: 180, pitch_deg: 54,
+  turnRoll_deg: 10,                      // the left tilt eases off during the turn: this model's (the record gives none)
+  topSpeed_mps: 5.6, topSpeedAt: 8.0,
+  lift_m: 0.3,                          // how far its lowest part comes off the ground once at full throttle: this model's
+  crashStop: 11.2, spinDown_s: 0.8,      // the crash detector stops every motor
+  afterHit: { stop_s: 0.02, rebound_m: 0.7, rebound_s: 0.6, settle_s: 0.6, recoil_s: 0.6, glow_s: 0.25, tabletFall_s: 0.45 },
+};
+
+// Rotor speed (0..1) through the event, as [time, level] points joined by straight lines.
+const SPIN_POINTS = [[-1, 1], [EV.slowDown[1], 0.35], [EV.spinUp[0], 0.35], [EV.spinUp[1], 0.7], [EV.surge[1], 1],
+  [EV.crashStop, 1], [EV.crashStop + EV.spinDown_s, 0]];
+
+function levelAt(points, t) {
+  if (t <= points[0][0]) return points[0][1];
+  const next = points.findIndex(([at]) => at > t);
+  if (next < 0) return points[points.length - 1][1];
+  const [t0, v0] = points[next - 1], [t1, v1] = points[next];
+  return lerp(v0, v1, (t - t0) / (t1 - t0));
+}
+
+// Revolutions since SPIN_ORIGIN_S: the exact area under the speed line, so any frame can be drawn on its own.
+const SPIN_ORIGIN_S = -30;
+function turnsAt(points, t) {
+  const first = points[0], last = points[points.length - 1];
+  const before = (Math.min(t, first[0]) - SPIN_ORIGIN_S) * first[1];
+  const between = points.slice(1).reduce((sum, [t1], i) => {
+    const t0 = points[i][0], end = Math.min(t, t1);
+    return end <= t0 ? sum : sum + (end - t0) * (levelAt(points, t0) + levelAt(points, end)) / 2;
+  }, 0);
+  const after = Math.max(0, t - last[0]) * last[1];
+  return DRONE.visibleSpin_rps * (before + between + after);
+}
+
+// Distance travelled west from the landing spot, before the hit (the speeds are the record's; the shape is this model's).
+function slideDistance(t) {
+  const [s0, s1] = EV.slide, a1 = EV.slideSpeed_mps / (s1 - s0);
+  if (t <= s0) return 0;
+  if (t <= s1) return a1 * (t - s0) ** 2 / 2;
+  const d1 = a1 * (s1 - s0) ** 2 / 2, a2 = (EV.topSpeed_mps - EV.slideSpeed_mps) / (EV.topSpeedAt - s1);
+  const u = Math.min(t, EV.topSpeedAt) - s1, d2 = d1 + EV.slideSpeed_mps * u + a2 * u * u / 2;
+  return d2 + EV.topSpeed_mps * Math.max(0, t - EV.topSpeedAt);
+}
+const slideSpeed = (t) => (slideDistance(t + 1e-3) - slideDistance(t - 1e-3)) / 2e-3;
+
+// The hit (world.firstContact, in scene seconds) as event time; Infinity when there is none.
+const hitTime = (world) => (world.firstContact ? world.clock(world.firstContact.t) : Infinity);
+// Event seconds since the hit (negative before it, -Infinity when there is none).
+const sinceHit = (world, t) => t - hitTime(world);
+
+// After the hit the machine stops within EV.afterHit.stop_s, is thrown back a little and drops (attitude held).
+function travelled(world, t) {
+  const hit = hitTime(world);
+  if (t <= hit) return slideDistance(t);
+  const A = EV.afterHit, since = t - hit;
+  const carry = slideSpeed(hit) * A.stop_s * (1 - Math.exp(-since / A.stop_s));
+  return slideDistance(hit) + carry - A.rebound_m * easeIO(seg(since, 0, A.rebound_s));
+}
+
+// Attitude (degrees) and how far the scraping skid is off the ground, at event time t (held after the hit, as it drops).
+function attitudeAt(t) {
+  const turn = easeIO(seg(t, ...EV.turn));
+  return {
+    roll: lerp(EV.tilt_deg * easeOut(seg(t, ...EV.tilt)), EV.turnRoll_deg, turn), yaw: EV.yaw_deg * turn, pitch: EV.pitch_deg * turn,
+    lift: EV.lift_m * easeIO(seg(t, EV.throttleMax, EV.turn[1])),
+  };
+}
+
+// After the hit it drops to the ground while thrown back, then rights itself onto its skids.
+function attitude(world, t) {
+  const hit = hitTime(world);
+  if (t <= hit) return attitudeAt(t);
+  const A = EV.afterHit, at = attitudeAt(hit), since = t - hit;
+  const drop = easeIO(seg(since, 0, A.rebound_s)), level = easeIO(seg(since, A.rebound_s, A.rebound_s + A.settle_s));
+  return { roll: lerp(at.roll, 0, level), yaw: at.yaw, pitch: lerp(at.pitch, 0, level), lift: lerp(at.lift, 0, drop) };
+}
+
+// Place the machine turned to the attitude, with the middle of its left skid over (x, z) and its lowest solid part
+// (a skid, or the left arm and motor when it leans far over) at height lift. Nose north at 0°; yaw turns it
+// anticlockwise seen from above, pitch puts the nose down, roll puts the left side (west) down.
+function placeOnSkid(sprayer, ground, a) {
+  const g = sprayer.group;
+  g.rotation.set(a.pitch * DEG, Math.PI + a.yaw * DEG, -a.roll * DEG, 'YXZ');
+  g.position.set(0, 0, 0);
+  const skid = sprayer.toWorld(sprayer.skidPoint('L'));
+  g.position.set(ground.x - skid.x, 0, ground.z - skid.z);
+  g.position.y = ground.y - lowestSolidY(g);
+}
+
+// The body centre's offset from the middle of the left skid at an attitude.
+function centreFromSkid(sprayer, a) {
+  placeOnSkid(sprayer, new THREE.Vector3(0, 0, 0), a);
+  return sprayer.group.position.clone();
+}
+
+// Where the left skid is (on or over the ground) at event time t: the slide heads west so that, once turned, the
+// body centre runs straight at the assistant.
+function skidGround(world, t, a) {
+  const d = travelled(world, t), [x0, z0] = PLACES.land, [xa, za] = PLACES.assistant;
+  const aimZ = za - world.turnedOffset.z;
+  const across = (aimZ - z0) * clamp01(d / (x0 - xa));
+  return new THREE.Vector3(x0 - SPRAYER.gear.track_m / 2 - d, a.lift, z0 + across);
+}
+
+function placeSprayerAt(world, t) {
+  const a = attitude(world, t), s = world.sprayer;
+  world.turnedOffset = world.turnedOffset ?? centreFromSkid(s, attitudeAt(EV.turn[1]));
+  placeOnSkid(s, skidGround(world, t, a), a);
+  s.setSpin(turnsAt(SPIN_POINTS, t), levelAt(SPIN_POINTS, t));
+  s.setBroken(5, t >= EV.rotor5Breaks);
+}
+
+// --- people ----------------------------------------------------------------------------------------------------
+const HOLD = {
+  tablet: { size: [0.26, 0.012, 0.19], at: [0, 1.12, 0.36], tilt_deg: -50, grip_m: 0.1 },  // in the assistant's own frame
+  // Turned toward the machine, the hands come up and out in front (still holding the tablet): this model's
+  guard: { at: [0, 1.22, 0.56], tilt_deg: -80, grip_m: 0.05 },
+  transmitter: { size: [0.27, 0.07, 0.17], at: [0, 1.04, 0.3], tilt_deg: -20, grip_m: 0.105 },  // in the pilot's own frame
+  turnToMachine: [6.2, 7.2],             // the assistant turns from the tablet to the noise: this model's
+};
+
+function makeHeldBox(size, color) {
+  return shadowed(new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color, roughness: 0.5 })));
+}
+
+// Where the hands hold a box (spec.grip_m either side of its middle), in the world.
+function holdPoints(item, spec) {
+  return { L: item.localToWorld(new THREE.Vector3(spec.grip_m, 0, 0)), R: item.localToWorld(new THREE.Vector3(-spec.grip_m, 0, 0)) };
+}
+
+function placeHeld(person, item, spec) {
+  person.group.updateMatrixWorld(true);
+  item.position.copy(person.group.localToWorld(new THREE.Vector3(...spec.at)));
+  item.quaternion.copy(person.group.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(spec.tilt_deg * DEG, 0, 0)));
+  item.updateMatrixWorld(true);
+}
+
+// Elbows out and down while the hands hold something in front of the chest (dummy frame: +x is its left).
+const HOLD_ELBOW_POLE = { L: [1, -0.7, 0], R: [-1, -0.7, 0] };
+
+function holdWithBothHands(person, item, spec) {
+  person.pose({});
+  placeHeld(person, item, spec);
+  const p = holdPoints(item, spec);
+  ['L', 'R'].forEach((side) => person.reach(side, p[side], HOLD_ELBOW_POLE[side]));
+}
+
+function buildPeople(root) {
+  const pilot = makeDummy(), assistant = makeDummy();
+  pilot.group.position.set(PLACES.pilot[0], 0, PLACES.pilot[1]);
+  pilot.group.rotation.y = Math.PI;
+  assistant.group.position.set(PLACES.assistant[0], 0, PLACES.assistant[1]);
+  const tablet = makeHeldBox(HOLD.tablet.size, 0x30353a), transmitter = makeHeldBox(HOLD.transmitter.size, 0x5b636b);
+  root.add(pilot.group, assistant.group, tablet, transmitter);
+  return { pilot, assistant, tablet, transmitter };
+}
+
+const assistantHeading = (t) => lerp(Math.PI, Math.PI / 2, easeIO(seg(t, ...HOLD.turnToMachine)));
+
+// The tablet from reading position to held out in front, as the assistant turns.
+function tabletHold(t) {
+  const k = easeIO(seg(t, ...HOLD.turnToMachine)), T = HOLD.tablet, G = HOLD.guard;
+  const mix = (key) => lerp(T[key], G[key], k);
+  return { size: T.size, at: T.at.map((v, i) => lerp(v, G.at[i], k)), tilt_deg: mix('tilt_deg'), grip_m: mix('grip_m') };
+}
+
+// After the hit: both hands light up (both were injured), pull in, and the tablet drops to the ground.
+function placeAssistant(world, t) {
+  const { assistant, tablet } = world;
+  assistant.group.rotation.y = assistantHeading(t);
+  const hold = tabletHold(t);
+  holdWithBothHands(assistant, tablet, hold);
+  const since = sinceHit(world, t);
+  ['L', 'R'].forEach((side) => assistant.hit(`hand${side}`, since < 0 ? 0 : seg(since, 0, EV.afterHit.glow_s)));
+  if (since < 0) return;
+  const grip = holdPoints(tablet, hold);
+  dropTablet(tablet, since);
+  const pull = easeOut(seg(since, 0, EV.afterHit.recoil_s));
+  ['L', 'R'].forEach((side) => {
+    const chest = assistant.group.localToWorld(new THREE.Vector3(side === 'L' ? 0.16 : -0.16, 1.22, 0.3));
+    assistant.reach(side, grip[side].lerp(chest, pull), HOLD_ELBOW_POLE[side]);
+  });
+}
+
+function dropTablet(tablet, since) {
+  const k = seg(since, 0, EV.afterHit.tabletFall_s) ** 2;
+  tablet.position.y = lerp(tablet.position.y, HOLD.tablet.size[1] / 2, k);
+  tablet.rotation.x = lerp(tablet.rotation.x, 0, k);
+}
+
+// --- the whole stage ---------------------------------------------------------------------------------------------
+function makePaddy() {
+  const F = FIELD, g = new THREE.Group(), [w, d] = F.paddySize_m;
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: F.paddyColor, roughness: 0.9 }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(0, 0.004, F.paddyFrom_z - d / 2);
+  water.receiveShadow = true;
+  g.add(water);
+  const rowMat = new THREE.MeshBasicMaterial({ color: F.rowColor });
+  Array.from({ length: Math.floor(d / F.rowGap_m) }, (_, i) => {
+    const row = new THREE.Mesh(new THREE.PlaneGeometry(w, F.rowWidth_m), rowMat);
+    row.rotation.x = -Math.PI / 2;
+    row.position.set(0, 0.006, F.paddyFrom_z - F.rowGap_m * (i + 0.5));
+    return row;
+  }).forEach((row) => g.add(row));
+  return g;
+}
+
+function buildStage(root) {
+  root.add(makeGround(), makePaddy());
+  const sprayer = makeSprayer();
+  root.add(sprayer.group);
+  return { sprayer, ...buildPeople(root), clock: (t) => t };
+}
+
+// Everything at scene time t (world.clock turns it into event time).
+function stageAt(world, t) {
+  const te = world.clock(t);
+  placeSprayerAt(world, te);
+  holdWithBothHands(world.pilot, world.transmitter, HOLD.transmitter);
+  placeAssistant(world, te);
+}
+
+// The machine slides at up to 5.6 m/s while turning 180° in under a second: its rotor tips pass 14 m/s.
+const STAGE_MAX_SPEED_MPS = 18;
+
+const stageSolids = ({ pilot, assistant, sprayer }) => [[assistant.group, sprayer.group], [pilot.group, sprayer.group]];
+const stageHazards = ({ assistant, sprayer }) => [assistant.group, sprayer.group];
+const GROUND_TOLERANCE_M = 0.003;
+// The machine's solid parts must stay above the ground (the scene checks do not see the ground otherwise).
+function sprayerAboveGround({ sprayer }) {
+  const y = lowestSolidY(sprayer.group);
+  return y < -GROUND_TOLERANCE_M ? [`sprayer sinks ${(-y * 1000).toFixed(0)} mm into the ground`] : [];
+}
+const stageChecks = (world) => [...selfContacts(world.pilot), ...selfContacts(world.assistant), ...sprayerAboveGround(world)];
+
+// --- the transmitter overlay (markup: rc-panel.html) ------------------------------------------------------------
+// The right stick as the record gives it: [time, throttle -1..1, roll -1..1 (left negative)].
+const STICK_POINTS = [[-1, -0.6, 0], [0, -1, 0], [EV.stickCentre - 0.2, -1, 0], [EV.stickCentre, 0, 0], [EV.rollInput[0], 0, 0],
+  [EV.stickMin, -1, -EV.rollInput_pct / 100], [EV.rollInput[1], -1, 0], [EV.throttleMax - 0.1, -1, 0], [EV.throttleMax, 1, 0]];
+const RC = { stickHalf_px: 54 };
+
+function stickAt(t) {
+  const along = (i) => levelAt(STICK_POINTS.map((p) => [p[0], p[i]]), t);
+  return { throttle: along(1), roll: along(2) };
+}
+
+// mode: 'ab' (the spray mode, the one the machine stayed in) or 'gps' (manual); warn colours the AB mode red.
+// rollZoom scales the left-right input so a few per cent can be seen; stick overrides the record's stick.
+function showRc(t, { mode = 'ab', warn = true, rollZoom = 1, stick = stickAt(t) } = {}) {
+  el('rcDot').style.transform = `translate(${stick.roll * rollZoom * RC.stickHalf_px}px, ${-stick.throttle * RC.stickHalf_px}px)`;
+  el('rcMode').textContent = mode === 'ab' ? 'AB2 点間（自動散布）' : 'GPS（手動）';
+  el('rcMode').className = mode === 'gps' ? 'good' : warn ? 'bad' : '';
+}
+
+// --- before the accident: the spray run and the landing (title and setup beats) ----------------------------------
+// Seconds of the setup beat: flying the spray line toward the levee, then flown down by hand onto the landing spot.
+const FLIGHT = { sprayHeight_m: 4, lineFrom_z: -16, lineTo_z: -4, run: [0, 10], descend: [11.2, 19.0] };
+
+function flightPosition(t) {
+  const F = FLIGHT, run = easeIO(seg(t, ...F.run)), down = easeIO(seg(t, ...F.descend));
+  const z = lerp(lerp(F.lineFrom_z, F.lineTo_z, run), PLACES.land[1], down);
+  return new THREE.Vector3(PLACES.land[0], lerp(F.sprayHeight_m, SPRAYER.landedHeight_m, down), z);
+}
+
+// The machine in level flight (nose north) at setup time t, rotors at full speed.
+function placeInFlight(sprayer, t) {
+  sprayer.group.rotation.set(0, Math.PI, 0);
+  sprayer.group.position.copy(flightPosition(t));
+  sprayer.setSpin(DRONE.visibleSpin_rps * t, 1);
+}

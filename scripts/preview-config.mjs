@@ -8,7 +8,7 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const PREVIEW_DIR = join(ROOT, "assets", "preview");
 export const FPS = 30;
 // Load order matters only for top-level constants: kit first, scene.js (the runner) last.
-export const ASSET_FILES = ["kit.js", "ground.js", "contact.js", "drone.js", "dummy.js", "vehicle.js", "scene.js"];
+export const ASSET_FILES = ["kit.js", "ground.js", "contact.js", "drone.js", "sprayer.js", "dummy.js", "vehicle.js", "scene.js"];
 export const SCENES = [
   { id: "drone_turntable", seconds: 6 },
   { id: "drone_states", seconds: 6 },

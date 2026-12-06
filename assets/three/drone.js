@@ -33,27 +33,28 @@ const droneMaterials = () => ({
 
 const motorOffset = () => DRONE.diagonal_m / 2 / Math.SQRT2;
 // The swept disc of a spinning rotor: out to the rounded blade tip, as thick as the pitched blade.
-const rotorReach_m = () => DRONE.blade_len_m + DRONE.blade_tip_w / 2;
-const rotorHalfThickness_m = () => DRONE.blade_t / 2 + (DRONE.blade_root_w / 2) * Math.sin(DRONE.blade_pitch_deg * DEG);
+// P: the rotor's dimensions (DRONE, or another machine's spec with the same blade_* / motor_* / guard_* fields).
+const rotorReach_m = (P = DRONE) => P.blade_len_m + P.blade_tip_w / 2;
+const rotorHalfThickness_m = (P = DRONE) => P.blade_t / 2 + (P.blade_root_w / 2) * Math.sin(P.blade_pitch_deg * DEG);
 
-const bladeHalfWidth = (x) => lerp(DRONE.blade_root_w, DRONE.blade_tip_w, x / DRONE.blade_len_m) / 2;
-const breakAt_m = () => DRONE.blade_len_m * DRONE.broken_keep;
+const bladeHalfWidth = (x, P = DRONE) => lerp(P.blade_root_w, P.blade_tip_w, x / P.blade_len_m) / 2;
+const breakAt_m = (P = DRONE) => P.blade_len_m * P.broken_keep;
 
 // The ragged edge of a break at x, walked from the -y side to the +y side (reverse = the other piece's edge).
-const breakEdge = (x) => {
-  const w = bladeHalfWidth(x), j = DRONE.break_jag_m;
+const breakEdge = (x, P = DRONE) => {
+  const w = bladeHalfWidth(x, P), j = P.break_jag_m;
   return [[x, -w], [x + j, -w / 3], [x - j, w / 3], [x, w]];
 };
 
 // The part of the blade between x0 and x1 (metres from the hub, tip along +x, lying in the x-z plane).
 // A cut end gets the ragged break edge, so the stump (0..cut) and the fragment (cut..tip) fit together exactly.
-function bladeGeometry(x0 = 0, x1 = DRONE.blade_len_m) {
-  const D = DRONE, s = new THREE.Shape();
-  s.moveTo(x0, -bladeHalfWidth(x0));
-  if (x1 < D.blade_len_m) breakEdge(x1).forEach(([x, y]) => s.lineTo(x, y));
-  else { s.lineTo(x1, -bladeHalfWidth(x1)); s.quadraticCurveTo(x1 + D.blade_tip_w, 0, x1, bladeHalfWidth(x1)); }
-  if (x0 > 0) breakEdge(x0).reverse().forEach(([x, y]) => s.lineTo(x, y));
-  else s.lineTo(x0, bladeHalfWidth(x0));
+function bladeGeometry(x0 = 0, x1 = DRONE.blade_len_m, P = DRONE) {
+  const D = P, s = new THREE.Shape();
+  s.moveTo(x0, -bladeHalfWidth(x0, P));
+  if (x1 < D.blade_len_m) breakEdge(x1, P).forEach(([x, y]) => s.lineTo(x, y));
+  else { s.lineTo(x1, -bladeHalfWidth(x1, P)); s.quadraticCurveTo(x1 + D.blade_tip_w, 0, x1, bladeHalfWidth(x1, P)); }
+  if (x0 > 0) breakEdge(x0, P).reverse().forEach(([x, y]) => s.lineTo(x, y));
+  else s.lineTo(x0, bladeHalfWidth(x0, P));
   s.closePath();
   const g = new THREE.ExtrudeGeometry(s, { depth: D.blade_t, bevelEnabled: false });
   g.translate(0, 0, -D.blade_t / 2); // centre the thickness on the rotor plane (the hazard disc assumes this)
@@ -61,37 +62,37 @@ function bladeGeometry(x0 = 0, x1 = DRONE.blade_len_m) {
   return g;
 }
 
-function makeBlade(mat, side) {
+function makeBlade(mat, side, P = DRONE) {
   const pivot = new THREE.Group();
   pivot.rotation.y = side === 0 ? 0 : Math.PI;
-  const blade = shadowed(new THREE.Mesh(bladeGeometry(), mat));
-  const stump = shadowed(new THREE.Mesh(bladeGeometry(0, breakAt_m()), mat));
-  [blade, stump].forEach((m) => { m.rotation.x = DRONE.blade_pitch_deg * DEG; pivot.add(m); });
+  const blade = shadowed(new THREE.Mesh(bladeGeometry(0, P.blade_len_m, P), mat));
+  const stump = shadowed(new THREE.Mesh(bladeGeometry(0, breakAt_m(P), P), mat));
+  [blade, stump].forEach((m) => { m.rotation.x = P.blade_pitch_deg * DEG; pivot.add(m); });
   stump.visible = false;
   return { pivot, blade, stump };
 }
 
-function makeGuard(mat) {
-  const r = DRONE.blade_len_m + DRONE.guard_gap_m;
-  const ring = shadowed(new THREE.Mesh(new THREE.TorusGeometry(r, DRONE.guard_tube_r, 8, 72), mat));
+function makeGuard(mat, P = DRONE) {
+  const r = P.blade_len_m + P.guard_gap_m;
+  const ring = shadowed(new THREE.Mesh(new THREE.TorusGeometry(r, P.guard_tube_r, 8, 72), mat));
   ring.rotation.x = Math.PI / 2;
   return ring;
 }
 
-function makeRotor(M, index, x, z) {
+function makeRotor(M, index, x, z, P = DRONE) {
   const rotor = new THREE.Group();
   rotor.position.set(x, 0, z);
-  const motor = tagCollider(shadowed(new THREE.Mesh(new THREE.CylinderGeometry(DRONE.motor_r, DRONE.motor_r, DRONE.motor_h, 24), M.motor)), `motor${index}`, { kind: 'box' });
-  motor.position.y = DRONE.motor_h / 2;
+  const motor = tagCollider(shadowed(new THREE.Mesh(new THREE.CylinderGeometry(P.motor_r, P.motor_r, P.motor_h, 24), M.motor)), `motor${index}`, { kind: 'box' });
+  motor.position.y = P.motor_h / 2;
   const hub = new THREE.Group();
-  hub.position.y = DRONE.motor_h + DRONE.blade_t;
-  tagCollider(hub, `rotor${index}`, { kind: 'disc', solid: false, R: rotorReach_m(), halfThickness: rotorHalfThickness_m() });
-  const blades = [makeBlade(M.prop, 0), makeBlade(M.prop, 1)];
+  hub.position.y = P.motor_h + P.blade_t;
+  tagCollider(hub, `rotor${index}`, { kind: 'disc', solid: false, R: rotorReach_m(P), halfThickness: rotorHalfThickness_m(P) });
+  const blades = [makeBlade(M.prop, 0, P), makeBlade(M.prop, 1, P)];
   blades.forEach((b) => hub.add(b.pivot));
-  const blur = new THREE.Mesh(new THREE.CircleGeometry(DRONE.blade_len_m, 64), M.blur);
+  const blur = new THREE.Mesh(new THREE.CircleGeometry(P.blade_len_m, 64), M.blur);
   blur.rotation.x = -Math.PI / 2;
-  blur.position.y = hub.position.y + DRONE.blade_t;
-  const guard = makeGuard(M.guard);
+  blur.position.y = hub.position.y + P.blade_t;
+  const guard = makeGuard(M.guard, P);
   guard.position.y = hub.position.y;
   guard.visible = false;
   rotor.add(motor, hub, blur, guard);
