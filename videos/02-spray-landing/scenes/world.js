@@ -28,7 +28,7 @@ const EV = {
   turn: [6.9, 7.7], yaw_deg: 180, pitch_deg: 54,
   turnRoll_deg: 10,                      // the left tilt eases off during the turn: this model's (the record gives none)
   topSpeed_mps: 5.6, topSpeedAt: 8.0,
-  lift_m: 0.7,                          // how far the scraping skid comes off the ground once at full throttle: this model's
+  lift_m: 0.3,                          // how far its lowest part comes off the ground once at full throttle: this model's
   crashStop: 11.2, spinDown_s: 0.8,      // the crash detector stops every motor
   afterHit: { stop_s: 0.02, rebound_m: 0.7, rebound_s: 0.6, settle_s: 0.6, recoil_s: 0.6, glow_s: 0.25, tabletFall_s: 0.45 },
 };
@@ -92,21 +92,25 @@ function attitudeAt(t) {
   };
 }
 
+// After the hit it drops to the ground while thrown back, then rights itself onto its skids.
 function attitude(world, t) {
   const hit = hitTime(world);
   if (t <= hit) return attitudeAt(t);
-  const at = attitudeAt(hit), k = easeIO(seg(t - hit, 0, EV.afterHit.settle_s));
-  return { ...at, lift: lerp(at.lift, 0, k) };
+  const A = EV.afterHit, at = attitudeAt(hit), since = t - hit;
+  const drop = easeIO(seg(since, 0, A.rebound_s)), level = easeIO(seg(since, A.rebound_s, A.rebound_s + A.settle_s));
+  return { roll: lerp(at.roll, 0, level), yaw: at.yaw, pitch: lerp(at.pitch, 0, level), lift: lerp(at.lift, 0, drop) };
 }
 
-// Place the machine so that the middle of its left skid is at (x, lift, z), turned to the attitude. Nose north at 0°;
-// yaw turns it anticlockwise seen from above, pitch puts the nose down, roll puts the left side (west) down.
+// Place the machine turned to the attitude, with the middle of its left skid over (x, z) and its lowest solid part
+// (a skid, or the left arm and motor when it leans far over) at height lift. Nose north at 0°; yaw turns it
+// anticlockwise seen from above, pitch puts the nose down, roll puts the left side (west) down.
 function placeOnSkid(sprayer, ground, a) {
   const g = sprayer.group;
   g.rotation.set(a.pitch * DEG, Math.PI + a.yaw * DEG, -a.roll * DEG, 'YXZ');
   g.position.set(0, 0, 0);
   const skid = sprayer.toWorld(sprayer.skidPoint('L'));
-  g.position.copy(ground).sub(skid);
+  g.position.set(ground.x - skid.x, 0, ground.z - skid.z);
+  g.position.y = ground.y - lowestSolidY(g);
 }
 
 // The body centre's offset from the middle of the left skid at an attitude.
@@ -193,6 +197,7 @@ function placeAssistant(world, t) {
   const hold = tabletHold(t);
   holdWithBothHands(assistant, tablet, hold);
   const since = sinceHit(world, t);
+  ['L', 'R'].forEach((side) => assistant.hit(`hand${side}`, since < 0 ? 0 : seg(since, 0, EV.afterHit.glow_s)));
   if (since < 0) return;
   const grip = holdPoints(tablet, hold);
   dropTablet(tablet, since);
@@ -200,7 +205,6 @@ function placeAssistant(world, t) {
   ['L', 'R'].forEach((side) => {
     const chest = assistant.group.localToWorld(new THREE.Vector3(side === 'L' ? 0.16 : -0.16, 1.22, 0.3));
     assistant.reach(side, grip[side].lerp(chest, pull), HOLD_ELBOW_POLE[side]);
-    assistant.hit(`hand${side}`, seg(since, 0, EV.afterHit.glow_s));
   });
 }
 
@@ -248,7 +252,13 @@ const STAGE_MAX_SPEED_MPS = 18;
 
 const stageSolids = ({ pilot, assistant, sprayer }) => [[assistant.group, sprayer.group], [pilot.group, sprayer.group]];
 const stageHazards = ({ assistant, sprayer }) => [assistant.group, sprayer.group];
-const stageChecks = ({ pilot, assistant }) => [...selfContacts(pilot), ...selfContacts(assistant)];
+const GROUND_TOLERANCE_M = 0.003;
+// The machine's solid parts must stay above the ground (the scene checks do not see the ground otherwise).
+function sprayerAboveGround({ sprayer }) {
+  const y = lowestSolidY(sprayer.group);
+  return y < -GROUND_TOLERANCE_M ? [`sprayer sinks ${(-y * 1000).toFixed(0)} mm into the ground`] : [];
+}
+const stageChecks = (world) => [...selfContacts(world.pilot), ...selfContacts(world.assistant), ...sprayerAboveGround(world)];
 
 // --- the transmitter overlay (markup: rc-panel.html) ------------------------------------------------------------
 // The right stick as the record gives it: [time, throttle -1..1, roll -1..1 (left negative)].
@@ -271,7 +281,7 @@ function showRc(t, { mode = 'ab', warn = true, rollZoom = 1, stick = stickAt(t) 
 
 // --- before the accident: the spray run and the landing (title and setup beats) ----------------------------------
 // Seconds of the setup beat: flying the spray line toward the levee, then flown down by hand onto the landing spot.
-const FLIGHT = { sprayHeight_m: 3.5, lineFrom_z: -16, lineTo_z: -4, run: [0, 10], descend: [11.2, 19.0] };
+const FLIGHT = { sprayHeight_m: 4, lineFrom_z: -16, lineTo_z: -4, run: [0, 10], descend: [11.2, 19.0] };
 
 function flightPosition(t) {
   const F = FLIGHT, run = easeIO(seg(t, ...F.run)), down = easeIO(seg(t, ...F.descend));

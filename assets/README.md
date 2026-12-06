@@ -14,7 +14,7 @@ three.js r147（CDN から読む、グローバルの `THREE`）で描く部品�
 | `sprayer.js` | 6 枚プロペラの農薬散布機（特定の製品に似せない）。モーター軸間 1.5 m、全幅約 2.2 m。`drone.js` のプロペラの部品を、寸法を渡して使う | `makeSprayer()` → `{ group, rotors, tank, batteries, landedHeight_m }`、`setSpin(回転数, 速さ0..1)`、`setBroken(番号1..6, on)`、`rotorCentre(番号)`、`skidPoint('L' または 'R', 0..1)`（機体の座標）、`toWorld(点)`。回転面の当たり判定は `rotor1`〜`rotor6` |
 | `dummy.js` | 衝突試験用のダミー人形（身長約 1.9 m、+z を向く） | `makeDummy()`、`pose({ 関節: [x, y, z]° })`、`blendPose(a, b, k)`、`reach('R', 目標の位置)`（腕の IK。`pose` の後に呼ぶ。肩・肘を上書きし、手首はまっすぐにする）、`hit(部位, 0..1)`、`worldOf(部位)`、`selfContacts(dummy)` |
 | `vehicle.js` | 乗用車（特定の車種に似せない。箱の組み合わせ）。長さ 4.4 m、幅 1.8 m、屋根 1.45 m | `makeCar()` → `{ group, roofHeight_m, sideZ_m(±1) }`。車体と客室は当たり判定（箱）を持つ |
-| `contact.js` | 接触判定（物理エンジンは使わない） | `collidersOf(root)`、`penetrations(a, b)`、`hazardContacts(体, 機体)`、`nearestHazard(体, 機体)`、`findFirstContact(...)` |
+| `contact.js` | 接触判定（物理エンジンは使わない） | `collidersOf(root)`、`penetrations(a, b)`、`hazardContacts(体, 機体)`、`nearestHazard(体, 機体)`、`findFirstContact(...)`、`lowestSolidY(root)`（固い当たり判定の一番低い点の高さ。地面は y = 0） |
 | `scene.js` | 場面の決まりごと（`SCENE`）と、mulmocast が呼ぶ `render()` | 下の「場面の書き方」 |
 
 - **色の役割は全動画で固定**（`COLORS`）: 赤 `danger` = 危険・当たった所、緑 `safe` = 正しい手順、灰 = それ以外

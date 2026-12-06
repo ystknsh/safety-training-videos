@@ -86,6 +86,23 @@ function collidersOf(root) {
   return out;
 }
 
+// The height of a shape's lowest point (the ground is y = 0).
+function lowestY(shape) {
+  if (shape.kind === 'capsule') return Math.min(shape.a.y, shape.b.y) - shape.r;
+  if (shape.kind === 'disc') {
+    const tilt = Math.abs(shape.axis.y);
+    return shape.centre.y - shape.R * Math.sqrt(1 - tilt * tilt) - shape.halfThickness * tilt;
+  }
+  const axes = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)].map((v) => v.applyQuaternion(shape.rotation));
+  return shape.centre.y - axes.reduce((sum, v, i) => sum + Math.abs(v.y) * shape.halfSize.getComponent(i), 0);
+}
+
+// The height of the lowest solid collider under `root` (the hazards, such as rotor discs, are left out).
+function lowestSolidY(root) {
+  root.updateMatrixWorld(true);
+  return Math.min(...collidersOf(root).filter((s) => s.solid).map(lowestY));
+}
+
 const pointOnSegment = (a, b, s) => a.clone().lerp(b, s);
 
 function closestOnSegment(p, a, b) {
