@@ -11,6 +11,7 @@ three.js r147（CDN から読む、グローバルの `THREE`）で描く部品�
 | `kit.js` | 舞台（描画・光・影・霧・カメラ）、時刻の関数、色の役割、HTML の札を 3D の位置に貼る関数、矢印付きの札 | `makeStage('gl')`、`orbit(stage, 注視点, 距離, 方位°, 仰角°)`、`pinLabel(stage, 要素id, 位置)`、`pinCallout(stage, 要素id, 位置, { dx, dy })`（札の手前に `<要素id>Arrow` の `.arrow` を置く）、`seg` / `easeIO` / `lerp` |
 | `ground.js` | 地面と格子、寸法線、地面の輪（危険範囲・立ち位置） | `makeGround()`、`makeDimension().set(a, b)`（`.length` で長さ）、`makeZone(半径, 色)` |
 | `drone.js` | 4 枚プロペラの汎用機（特定の製品に似せない）。対角 0.9 m | `makeDrone({ guards })`、`setSpin(回転数, 速さ0..1)`、`setGuards(on)`、`setBroken(i, on)` と `.fragment`（折れた先。`bladeMatrix(i)` を与えると折れる前の位置に重なる）、`skidPoint(側, 0..1)` / `armPoint(i, 0..1)`（掴む位置。機体の座標）、`toWorld(点)`、`.battery`、`.landedHeight_m` |
+| `sprayer.js` | 6 枚プロペラの農薬散布機（特定の製品に似せない）。モーター軸間 1.5 m、全幅約 2.2 m。`drone.js` のプロペラの部品を、寸法を渡して使う | `makeSprayer()` → `{ group, rotors, tank, batteries, landedHeight_m }`、`setSpin(回転数, 速さ0..1)`、`setBroken(番号1..6, on)`、`rotorCentre(番号)`、`skidPoint('L' または 'R', 0..1)`（機体の座標）、`toWorld(点)`。回転面の当たり判定は `rotor1`〜`rotor6` |
 | `dummy.js` | 衝突試験用のダミー人形（身長約 1.9 m、+z を向く） | `makeDummy()`、`pose({ 関節: [x, y, z]° })`、`blendPose(a, b, k)`、`reach('R', 目標の位置)`（腕の IK。`pose` の後に呼ぶ。肩・肘を上書きし、手首はまっすぐにする）、`hit(部位, 0..1)`、`worldOf(部位)`、`selfContacts(dummy)` |
 | `vehicle.js` | 乗用車（特定の車種に似せない。箱の組み合わせ）。長さ 4.4 m、幅 1.8 m、屋根 1.45 m | `makeCar()` → `{ group, roofHeight_m, sideZ_m(±1) }`。車体と客室は当たり判定（箱）を持つ |
 | `contact.js` | 接触判定（物理エンジンは使わない） | `collidersOf(root)`、`penetrations(a, b)`、`hazardContacts(体, 機体)`、`nearestHazard(体, 機体)`、`findFirstContact(...)` |
