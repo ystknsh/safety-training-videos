@@ -2,7 +2,8 @@
 // The first seconds after the landing, slowed down and annotated with the flight record. The clock maps scene seconds
 // to event seconds piece by piece, so each record entry lands on the sentence that explains it.
 // [scene second, event second]
-const SLOW_CLOCK = [[0, -0.6], [6, 0.1], [10.5, EV.stickCentre], [16.5, EV.spinUp[1]], [21, EV.rollInput[1]], [28, 5.2], [99, 6.0]];
+const SLOW_CLOCK = [[0, -0.6], [4.1, 0], [7.9, EV.stickCentre], [13.3, EV.spinUp[0] + 0.6], [21, EV.spinUp[1]], [23.5, EV.stickMin],
+  [28.7, EV.lineChange], [35, 5.2], [99, 6.0]];
 // Event second at which each log line (g0..g5) appears.
 const LOG_AT = [0, EV.stickCentre, EV.spinUp[0] + 0.6, EV.stickMin, EV.lineChange, EV.tilt[0]];
 const ROLL_ZOOM = 5;

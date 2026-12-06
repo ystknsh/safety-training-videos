@@ -1,6 +1,8 @@
-// html: <canvas id="gl"></canvas><div class="title"><div class="no">再現</div><div class="name">着陸のあと、機体が横へ動き出す</div></div><div id="tc" class="tc">T+0.0s</div><!--include:rc-panel.html--><div id="cap" class="tag caption">—</div><div id="la" class="tag">補助者</div><div id="lp" class="tag">操縦者</div><div id="lc" class="tag danger">両手: 右手指の骨折、左尺骨神経の断裂（重傷）</div><div class="preload">バッテリー交換のため、手動で着陸プロペラの回転を下げる回転が、意図に反して再び上がる左に大きく傾き、地面を擦りながら西へ滑る最大で秒速 5.6 m補助者の両手にプロペラが当たる</div>
-// The accident at real speed, from just before the landing. The time code counts from the landing (05:38:05).
-const RECON = { start_s: -1.5 };
+// html: <canvas id="gl"></canvas><div class="title"><div class="no">再現</div><div class="name">着陸のあと、機体が横へ動き出す</div></div><div id="tc" class="tc">T+0.0s</div><div class="tag" style="right:40px;top:400px;font-size:14px">当たるまでは時間を引き延ばして表示</div><!--include:rc-panel.html--><div id="cap" class="tag caption">—</div><div id="la" class="tag">補助者</div><div id="lp" class="tag">操縦者</div><div id="lc" class="tag danger">両手: 右手指の骨折、左尺骨神経の断裂（重傷）</div><div class="preload">バッテリー交換のため、手動で着陸プロペラの回転を下げる回転が、意図に反して再び上がる左に大きく傾き、地面を擦りながら西へ滑る最大で秒速 5.6 m補助者の両手にプロペラが当たる</div>
+// The accident from just before the landing. The time code counts from the landing (05:38:05). Up to the hit the
+// clock runs slower than real time, so each stage lands on the sentence that tells it; from the hit on it runs at
+// real speed. [scene second, event second]
+const RECON_CLOCK = [[0, -1.5], [4.7, EV.spinUp[0]], [9.0, EV.tilt[0]], [15.7, EV.throttleMax], [18.9, 7.6], [40, 28.7]];
 // [event second, caption], following the narration.
 const CAPTIONS = [
   [-99, 'バッテリー交換のため、手動で着陸'],
@@ -25,13 +27,13 @@ function showPeople(stage, world) {
 const SCENE = {
   build(root) {
     const world = buildStage(root);
-    world.clock = (t) => RECON.start_s + t;
+    world.clock = (t) => levelAt(RECON_CLOCK, t);
     return world;
   },
   update: (world, t) => stageAt(world, t),
   view(stage, world, t) {
     const te = world.clock(t);
-    orbit(stage, new THREE.Vector3(-5, 0.6, 1.2), 15, lerp(10, 2, t / D), 32);
+    orbit(stage, new THREE.Vector3(-3.6, 0.6, 1.2), 17, lerp(10, 2, t / D), 30);
     el('cap').textContent = sinceContact(world, t) >= 0 ? '補助者の両手にプロペラが当たる' : CAPTIONS.filter(([at]) => te >= at).pop()[1];
     el('tc').textContent = `T+${Math.max(0, te).toFixed(1)}s`;
     showRc(te);

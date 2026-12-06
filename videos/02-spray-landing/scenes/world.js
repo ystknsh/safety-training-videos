@@ -271,7 +271,7 @@ function showRc(t, { mode = 'ab', warn = true, rollZoom = 1, stick = stickAt(t) 
 
 // --- before the accident: the spray run and the landing (title and setup beats) ----------------------------------
 // Seconds of the setup beat: flying the spray line toward the levee, then flown down by hand onto the landing spot.
-const FLIGHT = { sprayHeight_m: 3.5, lineFrom_z: -16, lineTo_z: -4, run: [0, 9], descend: [10.5, 17.5] };
+const FLIGHT = { sprayHeight_m: 3.5, lineFrom_z: -16, lineTo_z: -4, run: [0, 10], descend: [11.2, 19.0] };
 
 function flightPosition(t) {
   const F = FLIGHT, run = easeIO(seg(t, ...F.run)), down = easeIO(seg(t, ...F.descend));

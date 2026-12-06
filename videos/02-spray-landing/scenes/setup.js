@@ -1,12 +1,12 @@
 // html: <canvas id="gl"></canvas><div class="title"><div class="no">状況</div><div class="name">散布の途中、バッテリー交換のために着陸</div></div><!--include:rc-panel.html--><div id="cap" class="tag caption">—</div><div id="la" class="tag">補助者（バッテリー残量の係）</div><div id="lp" class="tag">操縦者</div><div id="lbArrow" class="arrow"></div><div id="lb" class="tag callout danger">バッテリー残量 30% 未満</div><div id="lh" class="tag">水田</div><div class="preload">水田に除草剤を散布散布の線に沿って、自動で飛ぶモードバッテリー残量 30% 未満 → 交換のため、手動であぜ道に着陸補助者は操縦者の左斜め前で、タブレットで残量を監視</div><div id="lv" class="tag">あぜ道</div>
 // Before the accident: the spray run in the automatic mode, then the manual landing on the levee. Seconds follow the
 // narration's sentences.
-const SETUP = { battery: 9.2, people: 18.0 };
+const SETUP = { battery: 10.6, people: 20.5 };
 // The camera follows the machine on its spray run, then pulls back to the landing spot and the two people.
-const SETUP_CAMERA = { toPeople: [8, 16], people: new THREE.Vector3(-3.8, 0.6, 1.2) };
+const SETUP_CAMERA = { toPeople: [10, 19], people: new THREE.Vector3(-3.8, 0.6, 1.2) };
 const CAPTIONS = [
   [0, '水田に除草剤を散布'],
-  [3.2, '散布の線に沿って、自動で飛ぶモード'],
+  [4.0, '散布の線に沿って、自動で飛ぶモード'],
   [SETUP.battery, 'バッテリー残量 30% 未満 → 交換のため、手動であぜ道に着陸'],
   [SETUP.people, '補助者は操縦者の左斜め前で、タブレットで残量を監視'],
 ];
