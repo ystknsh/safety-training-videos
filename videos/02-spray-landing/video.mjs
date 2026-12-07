@@ -8,7 +8,7 @@ export default {
   style: "style.html",
   bgm: {
     prompt: "Calm, serious instrumental underscore for a workplace safety training video. Soft sustained synth pads, a slow muted piano motif and light low pulse, about 80 BPM, neutral and attentive mood, no drums hits, no build-ups, no vocals. Even level throughout so it can sit under narration.",
-    seconds: 215,   // longer than the video (about 200 s): the music fades out over its last seconds
+    seconds: 215,   // longer than the video (about 187 s): the music fades out over its last seconds
     volume: 0.1,
   },
   beats: [
@@ -17,18 +17,18 @@ export default {
       text: "農薬散布のドローンが、着陸したあとに動き出す。2024年、福島県で実際に起きた事故です。",
     },
     {
-      id: "setup", kind: "three", seconds: 34,
-      text: "水田に除草剤をまく作業の途中でした。機体は、あらかじめ決めた散布の線に沿って、自動で飛ぶモードに入っています。バッテリーの残りが30パーセントを切ったため、操縦者は交換のために、機体を手動で、あぜ道に着陸させました。補助者は、操縦者の左斜め前で、タブレットを持って、バッテリーの残りを見ていました。着陸した場所から、補助者までは、およそ9メートルでした。",
+      id: "setup", kind: "three", seconds: 26.2, padding: 0,
+      text: "水田に除草剤をまく作業の途中でした。機体は、あらかじめ決めた散布の線に沿って、自動で飛ぶモードに入っています。バッテリーの残りが30パーセントを切ったため、操縦者は交換のために、機体を手動で、あぜ道に着陸させました。補助者は、操縦者の左斜め前、着陸した場所からおよそ9メートルのところで、タブレットを見ていました。",
     },
     {
-      // Real speed: the narration ends before the slide, which runs in silence (scenes/real-speed.js).
-      // padding 0: "impact" picks up the same motion, so no held frame may sit between the two.
-      id: "reconstruction", kind: "three", seconds: 14.75, padding: 0,
-      text: "ここからは、実際の速さで見ます。着陸のあと、操縦者はプロペラの回転を下げました。",
+      // Real speed, its sentences on the motion (scenes/real-speed.js). padding 0 here and on "setup": the three beats
+      // from the setup to the impact are one continuous motion, so no held frame may sit between them.
+      id: "reconstruction", kind: "three", seconds: 12.2, padding: 0,
+      text: "着陸のあと、操縦者はプロペラの回転を下げました。ところが、回転は再び上がり、機体は左に大きく傾いたまま、西へ滑り出しました。",
     },
     {
-      id: "impact", kind: "three", seconds: 15,
-      text: "着陸してから、10秒もたっていません。補助者の両手に、回転するプロペラが当たりました。右手の指の骨折と、左の尺骨神経の断裂。重いけがでした。",
+      id: "impact", kind: "three", seconds: 13.5,
+      text: "補助者の両手に、回転するプロペラが当たりました。着陸してから、10秒もたっていません。右手の指の骨折と、左の尺骨神経の断裂。重いけがでした。",
     },
     {
       id: "slowmotion", kind: "three", seconds: 38,
