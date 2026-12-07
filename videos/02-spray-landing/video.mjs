@@ -8,7 +8,7 @@ export default {
   style: "style.html",
   bgm: {
     prompt: "Calm, serious instrumental underscore for a workplace safety training video. Soft sustained synth pads, a slow muted piano motif and light low pulse, about 80 BPM, neutral and attentive mood, no drums hits, no build-ups, no vocals. Even level throughout so it can sit under narration.",
-    seconds: 192,
+    seconds: 205,   // longer than the video (about 196 s): the music fades out over its last seconds
     volume: 0.1,
   },
   beats: [
