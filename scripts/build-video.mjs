@@ -45,6 +45,8 @@ function beatOf(video, beat, silent) {
     id: beat.id,
     text: silent ? "" : beat.text,
     duration: beat.seconds,
+    // A beat's own gap after it (seconds) in place of BEAT_GAP_S: 0 where the next beat continues the same motion.
+    ...(beat.padding === undefined ? {} : { audioParams: { padding: beat.padding } }),
     image: { type: "html_tailwind", animation: { fps: FPS }, html: `${commonHtml}${style}${isThree ? threeScript : ""}<div class="stage">${sceneHtml(video, beat.id)}</div>`, script },
   };
 }

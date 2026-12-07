@@ -4,11 +4,11 @@
 export default {
   title: "着陸したあとに動き出した農薬散布ドローン",
   description: "運輸安全委員会 航空事故調査報告書 AA2026-1-1（2024年の事故）にもとづく再現。着陸した散布用ドローンが横へ動き出し、約9 m 先の補助者の両手にプロペラが当たった。",
-  prelude: ["world.js"],
+  prelude: ["world.js", "real-speed.js"],
   style: "style.html",
   bgm: {
     prompt: "Calm, serious instrumental underscore for a workplace safety training video. Soft sustained synth pads, a slow muted piano motif and light low pulse, about 80 BPM, neutral and attentive mood, no drums hits, no build-ups, no vocals. Even level throughout so it can sit under narration.",
-    seconds: 150,
+    seconds: 215,   // longer than the video (about 200 s): the music fades out over its last seconds
     volume: 0.1,
   },
   beats: [
@@ -17,16 +17,26 @@ export default {
       text: "農薬散布のドローンが、着陸したあとに動き出す。2024年、福島県で実際に起きた事故です。",
     },
     {
-      id: "setup", kind: "three", seconds: 29,
-      text: "水田に除草剤をまく作業の途中でした。機体は、あらかじめ決めた散布の線に沿って、自動で飛ぶモードに入っています。バッテリーの残りが30パーセントを切ったため、操縦者は交換のために、機体を手動で、あぜ道に着陸させました。補助者は、操縦者の左斜め前で、タブレットを持って、バッテリーの残りを見ていました。",
+      id: "setup", kind: "three", seconds: 34,
+      text: "水田に除草剤をまく作業の途中でした。機体は、あらかじめ決めた散布の線に沿って、自動で飛ぶモードに入っています。バッテリーの残りが30パーセントを切ったため、操縦者は交換のために、機体を手動で、あぜ道に着陸させました。補助者は、操縦者の左斜め前で、タブレットを持って、バッテリーの残りを見ていました。着陸した場所から、補助者までは、およそ9メートルでした。",
     },
     {
-      id: "reconstruction", kind: "three", seconds: 33,
-      text: "着陸のあと、操縦者はプロペラの回転を下げました。ところが回転は、意図に反して、再び上がります。機体は左に大きく傾き、地面を擦りながら、西へ滑り出しました。速さは最大で秒速5.6メートル。およそ9メートル先にいた補助者の両手に、回転するプロペラが当たりました。右手の指の骨折と、左の尺骨神経の断裂。重いけがでした。",
+      // Real speed: the narration ends before the slide, which runs in silence (scenes/real-speed.js).
+      // padding 0: "impact" picks up the same motion, so no held frame may sit between the two.
+      id: "reconstruction", kind: "three", seconds: 14.75, padding: 0,
+      text: "ここからは、実際の速さで見ます。着陸のあと、操縦者はプロペラの回転を下げました。",
+    },
+    {
+      id: "impact", kind: "three", seconds: 15,
+      text: "着陸してから、10秒もたっていません。補助者の両手に、回転するプロペラが当たりました。右手の指の骨折と、左の尺骨神経の断裂。重いけがでした。",
     },
     {
       id: "slowmotion", kind: "three", seconds: 38,
       text: "何が起きていたのか、飛行の記録で見ます。機体は、自動散布のモードのままでした。操縦者は、モーターが止まる前にスティックを中央へ戻しました。出力が最小のまま1秒以上続かなかったため、着陸と判定されず、回転が再び上がったと推定されています。止めようとスティックを下げたとき、わずかに左にも入りました。機体はこれを、散布の線を左へ4メートル移す指示として受け取り、横へ動き出したと考えられています。",
+    },
+    {
+      id: "drift", kind: "three", seconds: 44,
+      text: "では、なぜ4メートルで止まらず、9メートル先まで行ったのか。記録では、機体は目標を超えて、約55度まで傾いています。左のスキッドを地面に着けたまま横へ動き出したため、左のプロペラが地面に当たって折れ、機体は立て直せないまま、傾き続けたと考えられています。そこへ、スティックが一番上まで上げられます。操縦者が、とっさに機体を制御しようとした可能性があります。傾いたままスティックが上げられたことで、機体は西へ秒速5.6メートルまで加速し、補助者に達したと考えられています。",
     },
     {
       id: "procedure", kind: "three", seconds: 32,

@@ -1,6 +1,8 @@
 // The shared stage of video 02 (JTSB AA2026-1-1): a crop sprayer lands on the levee south of a rice paddy, speeds its
 // rotors back up, tips onto its left skid, slides west, swings round and its rotors reach the hands of the assistant
-// about 9 m away. Positions and the exact path are this model's; the times and figures are the flight record's.
+// about 9 m away, then swings on past them and lies tilted until the crash detector stops it. Positions and the path
+// follow the report's Figure 1 (an estimate from the record and the statements) as read off its scale; the times and
+// figures are the flight record's.
 // World axes: +x = east, -z = north. Needs every asset file.
 
 const FIELD = {
@@ -9,9 +11,11 @@ const FIELD = {
 };
 const PLACES = {
   land: [0, 0],                          // x, z where the sprayer lands (the levee)
-  pilot: [-5.8, 3.6],                    // facing north (the paddy)
-  assistant: [-9.6, 1.25],               // the pilot's front left, about 9 m west of the landing spot
+  pilot: [-8.3, 3.6],                    // facing north (the paddy); the landing spot is on his right, along the levee
+  assistant: [-8.9, 2.0],                // the pilot's front left, a step away; about 9 m west of the landing spot
 };
+
+const HIT_AT_S = 8.05;
 
 // The flight record, as seconds after the landing (05:38:05). Where the record gives a range, the motion spans it.
 const EV = {
@@ -23,14 +27,20 @@ const EV = {
   surge: [3.0, 3.3],                     // rotors 1-3 (right side) speed up
   tilt: [4.0, 6.0], tilt_deg: 55,        // target roll 30° at 4.0 s, actual 55° at about 6.0 s
   rotor5Breaks: 5.2,                     // rotor 5 (left) strikes the ground during the tilt: this model's moment
-  slide: [4.0, 6.9], slideSpeed_mps: 2.6, // builds while it scrapes on the left skid (about the 4 m line change by 6.9 s)
+  // Builds while it scrapes on the left skid: about 3 m by full throttle, the 4 m of the line change passed at about
+  // T+7.3 (this model's: the record gives no distances), so the rotors reach the hands at T+8 (report 3 (1): 05:38:13-14).
+  slide: [4.0, 6.9], slideSpeed_mps: 2.1,
   throttleMax: 6.9,                      // right stick from bottom to top
-  turn: [6.9, 7.7], yaw_deg: 180, pitch_deg: 54,
+  turn: [7.0, 8.0], yaw_deg: 180, pitch_deg: 54,   // ⑫: 05:38:12-13
   turnRoll_deg: 10,                      // the left tilt eases off during the turn: this model's (the record gives none)
-  topSpeed_mps: 5.6, topSpeedAt: 8.0,
+  topSpeed_mps: 5.6, topSpeedAt: 8.0, surgePower: 3,
   lift_m: 0.3,                          // how far its lowest part comes off the ground once at full throttle: this model's
   crashStop: 11.2, spinDown_s: 0.8,      // the crash detector stops every motor
-  afterHit: { stop_s: 0.02, rebound_m: 0.7, rebound_s: 0.6, settle_s: 0.6, recoil_s: 0.6, glow_s: 0.25, tabletFall_s: 0.45 },
+  // By this time the rotors have reached both hands (report 3 (1): 05:38:13-14); the scene checks hold the model to it.
+  hit: HIT_AT_S,
+  // After the hit it swings on round the assistant, north of him, and comes to rest still tilted west of him (Figure 1:
+  // a short hook past the people, motors stopped there). The swing is this model's.
+  afterHit: { swing_deg: 145, swing_s: 2.2, out_m: 0.5, drop_s: 0.6, recoil_s: 0.6, glow_s: 0.25, tabletFall_s: 0.45 },
 };
 
 // Rotor speed (0..1) through the event, as [time, level] points joined by straight lines.
@@ -63,25 +73,14 @@ function slideDistance(t) {
   const [s0, s1] = EV.slide, a1 = EV.slideSpeed_mps / (s1 - s0);
   if (t <= s0) return 0;
   if (t <= s1) return a1 * (t - s0) ** 2 / 2;
-  const d1 = a1 * (s1 - s0) ** 2 / 2, a2 = (EV.topSpeed_mps - EV.slideSpeed_mps) / (EV.topSpeedAt - s1);
-  const u = Math.min(t, EV.topSpeedAt) - s1, d2 = d1 + EV.slideSpeed_mps * u + a2 * u * u / 2;
+  // From full throttle the speed rises from slideSpeed to topSpeed as (u / U) ** surgePower: slowly at first.
+  const U = EV.topSpeedAt - s1, u = Math.min(t, EV.topSpeedAt) - s1, k = EV.surgePower;
+  const d2 = a1 * (s1 - s0) ** 2 / 2 + EV.slideSpeed_mps * u + (EV.topSpeed_mps - EV.slideSpeed_mps) * U * (u / U) ** (k + 1) / (k + 1);
   return d2 + EV.topSpeed_mps * Math.max(0, t - EV.topSpeedAt);
 }
-const slideSpeed = (t) => (slideDistance(t + 1e-3) - slideDistance(t - 1e-3)) / 2e-3;
 
-// The hit (world.firstContact, in scene seconds) as event time; Infinity when there is none.
-const hitTime = (world) => (world.firstContact ? world.clock(world.firstContact.t) : Infinity);
-// Event seconds since the hit (negative before it, -Infinity when there is none).
-const sinceHit = (world, t) => t - hitTime(world);
-
-// After the hit the machine stops within EV.afterHit.stop_s, is thrown back a little and drops (attitude held).
-function travelled(world, t) {
-  const hit = hitTime(world);
-  if (t <= hit) return slideDistance(t);
-  const A = EV.afterHit, since = t - hit;
-  const carry = slideSpeed(hit) * A.stop_s * (1 - Math.exp(-since / A.stop_s));
-  return slideDistance(hit) + carry - A.rebound_m * easeIO(seg(since, 0, A.rebound_s));
-}
+// Event seconds since the hit (negative before it).
+const sinceHit = (t) => t - EV.hit;
 
 // Attitude (degrees) and how far the scraping skid is off the ground, at event time t (held after the hit, as it drops).
 function attitudeAt(t) {
@@ -92,14 +91,15 @@ function attitudeAt(t) {
   };
 }
 
-// After the hit it drops to the ground while thrown back, then rights itself onto its skids.
-function attitude(world, t) {
-  const hit = hitTime(world);
-  if (t <= hit) return attitudeAt(t);
-  const A = EV.afterHit, at = attitudeAt(hit), since = t - hit;
-  const drop = easeIO(seg(since, 0, A.rebound_s)), level = easeIO(seg(since, A.rebound_s, A.rebound_s + A.settle_s));
-  return { roll: lerp(at.roll, 0, level), yaw: at.yaw, pitch: lerp(at.pitch, 0, level), lift: lerp(at.lift, 0, drop) };
+// After the hit it keeps its tilt (the crash detector stops it because the tilt stays far off its target), comes down
+// onto the ground and turns with the swing.
+function attitude(t) {
+  if (t <= EV.hit) return attitudeAt(t);
+  const A = EV.afterHit, at = attitudeAt(EV.hit), since = sinceHit(t);
+  return { ...at, yaw: at.yaw + swingDeg(since), lift: lerp(at.lift, 0, easeIO(seg(since, 0, A.drop_s))) };
 }
+
+const swingDeg = (since) => EV.afterHit.swing_deg * easeOut(seg(since, 0, EV.afterHit.swing_s));
 
 // Place the machine turned to the attitude, with the middle of its left skid over (x, z) and its lowest solid part
 // (a skid, or the left arm and motor when it leans far over) at height lift. Nose north at 0°; yaw turns it
@@ -119,19 +119,41 @@ function centreFromSkid(sprayer, a) {
   return sprayer.group.position.clone();
 }
 
-// Where the left skid is (on or over the ground) at event time t: the slide heads west so that, once turned, the
-// body centre runs straight at the assistant.
-function skidGround(world, t, a) {
-  const d = travelled(world, t), [x0, z0] = PLACES.land, [xa, za] = PLACES.assistant;
-  const aimZ = za - world.turnedOffset.z;
+// The body centre runs this far south of the assistant (toward the pilot, a step behind him), so the rotors meet his
+// hands first (both were injured).
+const SLIDE_AIM = { southOfAssistant_m: 0.32 };
+
+// Where the left skid is (on or over the ground) at event time t, before the hit: the slide heads west so that, once
+// turned, the body centre runs at the assistant.
+function slideGround(world, t, lift) {
+  const d = slideDistance(t), [x0, z0] = PLACES.land, [xa, za] = PLACES.assistant;
+  const aimZ = za + SLIDE_AIM.southOfAssistant_m - world.turnedOffset.z;
   const across = (aimZ - z0) * clamp01(d / (x0 - xa));
-  return new THREE.Vector3(x0 - SPRAYER.gear.track_m / 2 - d, a.lift, z0 + across);
+  return new THREE.Vector3(x0 - SPRAYER.gear.track_m / 2 - d, lift, z0 + across);
+}
+
+// After the hit the whole machine turns round the assistant (anticlockwise seen from above, the way its nose was
+// already turning) and moves out from him a little, so it passes north of him and ends west of him.
+function swingGround(world, t, lift) {
+  const since = sinceHit(t), A = EV.afterHit, [xa, za] = PLACES.assistant;
+  const hitSkid = slideGround(world, EV.hit, 0), angle = swingDeg(since) * DEG;
+  const rel = new THREE.Vector3(hitSkid.x - xa, 0, hitSkid.z - za).applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+  const out = world.hitCentreDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), angle).multiplyScalar(A.out_m * easeOut(seg(since, 0, A.swing_s)));
+  return new THREE.Vector3(xa + rel.x + out.x, lift, za + rel.z + out.z);
+}
+
+// The direction from the assistant to the body centre at the hit (on the ground plane).
+function hitCentreDirection(world) {
+  const [xa, za] = PLACES.assistant, s = world.sprayer;
+  placeOnSkid(s, slideGround(world, EV.hit, 0), attitudeAt(EV.hit));
+  return new THREE.Vector3(s.group.position.x - xa, 0, s.group.position.z - za).normalize();
 }
 
 function placeSprayerAt(world, t) {
-  const a = attitude(world, t), s = world.sprayer;
+  const a = attitude(t), s = world.sprayer;
   world.turnedOffset = world.turnedOffset ?? centreFromSkid(s, attitudeAt(EV.turn[1]));
-  placeOnSkid(s, skidGround(world, t, a), a);
+  world.hitCentreDir = world.hitCentreDir ?? hitCentreDirection(world);
+  placeOnSkid(s, t <= EV.hit ? slideGround(world, t, a.lift) : swingGround(world, t, a.lift), a);
   s.setSpin(turnsAt(SPIN_POINTS, t), levelAt(SPIN_POINTS, t));
   s.setBroken(5, t >= EV.rotor5Breaks);
 }
@@ -196,7 +218,7 @@ function placeAssistant(world, t) {
   assistant.group.rotation.y = assistantHeading(t);
   const hold = tabletHold(t);
   holdWithBothHands(assistant, tablet, hold);
-  const since = sinceHit(world, t);
+  const since = sinceHit(t);
   ['L', 'R'].forEach((side) => assistant.hit(`hand${side}`, since < 0 ? 0 : seg(since, 0, EV.afterHit.glow_s)));
   if (since < 0) return;
   const grip = holdPoints(tablet, hold);
@@ -239,6 +261,12 @@ function buildStage(root) {
   return { sprayer, ...buildPeople(root), clock: (t) => t };
 }
 
+// A scene that runs on event time (the accident's own seconds) sets its clock here; the hit checks apply to it.
+function useEventClock(world, clock) {
+  world.clock = clock;
+  world.eventClock = true;
+}
+
 // Everything at scene time t (world.clock turns it into event time).
 function stageAt(world, t) {
   const te = world.clock(t);
@@ -258,7 +286,58 @@ function sprayerAboveGround({ sprayer }) {
   const y = lowestSolidY(sprayer.group);
   return y < -GROUND_TOLERANCE_M ? [`sprayer sinks ${(-y * 1000).toFixed(0)} mm into the ground`] : [];
 }
-const stageChecks = (world) => [...selfContacts(world.pilot), ...selfContacts(world.assistant), ...sprayerAboveGround(world)];
+// The fixed hit must be what the geometry does: in a beat that spans it, the first contact is a hand just before it,
+// and both hands are inside a rotor disc by then (the swing starts at EV.hit and takes the rotors away).
+const HIT = { lookback_s: 0.1, step_s: 0.002, hands: ['handL', 'handR'] };
+
+function handsReachedBy(world, te) {
+  const root = world.sprayer.group.parent, clock = world.clock, reached = new Set();
+  for (let at = te - HIT.lookback_s; at <= te + 1e-9; at += HIT.step_s) {
+    world.clock = () => at;
+    stageAt(world, 0);
+    root.updateMatrixWorld(true);
+    const discs = collidersOf(world.sprayer.group).filter((c) => !c.solid);
+    collidersOf(world.assistant.group).filter((c) => HIT.hands.includes(c.name))
+      .forEach((hand) => { if (discs.some((d) => gapBetween(hand, d) < 0)) reached.add(hand.name); });
+  }
+  world.clock = clock;
+  return reached;
+}
+
+function hitProblems(world) {
+  const spans = world.eventClock && world.clock(0) < EV.hit && world.clock(D) >= EV.hit;
+  if (!spans) return [];
+  const problems = [], c = world.firstContact, found = c ? world.clock(c.t) : null;
+  if (!c) problems.push(`no rotor contact although the beat spans EV.hit (T+${EV.hit})`);
+  else if (!HIT.hands.includes(c.a) || found > EV.hit || found < EV.hit - HIT.lookback_s) problems.push(`first contact ${c.a} at T+${found.toFixed(3)}, expected a hand within ${HIT.lookback_s}s before T+${EV.hit}`);
+  world.handsReached = world.handsReached ?? handsReachedBy(world, EV.hit);
+  HIT.hands.filter((h) => !world.handsReached.has(h)).forEach((h) => problems.push(`${h} never meets a rotor by T+${EV.hit}`));
+  return problems;
+}
+
+// hitProblems() poses the world itself, so it runs once per world and the frame is posed again afterwards.
+function onceHitProblems(world, t) {
+  if (world.hitChecked) return [];
+  world.hitChecked = true;
+  const problems = hitProblems(world);
+  stageAt(world, t);
+  world.sprayer.group.parent.updateMatrixWorld(true);
+  return problems;
+}
+
+const stageChecks = (world, t) => [...selfContacts(world.pilot), ...selfContacts(world.assistant), ...sprayerAboveGround(world), ...onceHitProblems(world, t)];
+
+// --- distances drawn on the ground ------------------------------------------------------------------------------
+const DIM_Y_M = 0.05;
+const groundPoint = ([x, z]) => new THREE.Vector3(x, DIM_Y_M, z);
+
+// A dimension line on the ground between two [x, z] places (added to root; .mid is where to pin its label).
+function addGroundDimension(root, from, to, color) {
+  const dim = makeDimension({ color, radius: 0.04, tick: 0.6 });
+  dim.set(groundPoint(from), groundPoint(to));
+  root.add(dim.group);
+  return dim;
+}
 
 // --- the transmitter overlay (markup: rc-panel.html) ------------------------------------------------------------
 // The right stick as the record gives it: [time, throttle -1..1, roll -1..1 (left negative)].
