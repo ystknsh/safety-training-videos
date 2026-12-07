@@ -27,7 +27,7 @@ function viewRealSpeed(stage, world, te, camera) {
   orbit(stage, camera.target, camera.radius_m, camera.az_deg, REAL_CAMERA.el_deg);
   el('cap').textContent = REAL_CAPTIONS.filter(([at]) => te >= at).pop()[1];
   el('tc').textContent = `T+${Math.max(0, te).toFixed(1)}s`;
-  showRc(te);
+  showRc(te, { warn: te >= 0 });   // the spray mode turns red once it has landed in it
   showRealPeople(stage, world, te);
 }
 
@@ -44,7 +44,9 @@ const realSpeedScene = (clock, cameraAt) => ({
   checks: stageChecks,
   maxSpeed_mps: STAGE_MAX_SPEED_MPS,
 });
-// The two beats split at this event second, a little after the hit.
-const REAL_SPLIT_S = EV.hit + 1.2;
-const REAL_START_S = -5.5;   // the narration ends about when the rotors start back up
+// The two beats split at this event second, just after the hit: "impact" names the injuries straight away.
+const REAL_SPLIT_S = EV.hit + 0.45;
+// "reconstruction" starts during the last of the descent (the setup beat ends here), so its narration's sentences meet
+// the motion: the rotor slow-down at the landing, the spin-up, the tilt, and the slide ending at the hit.
+const REAL_START_S = -3.7;
 const REAL_AZ = { from: 10, to: 2 };

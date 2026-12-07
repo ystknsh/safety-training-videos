@@ -149,11 +149,16 @@ function hitCentreDirection(world) {
   return new THREE.Vector3(s.group.position.x - xa, 0, s.group.position.z - za).normalize();
 }
 
+// Before the landing (event time below 0) the machine is still flying the setup's spray run and descent, so the setup
+// and the accident run on one clock and the landing flows straight into the accident.
+const setupSecond = (te) => te + FLIGHT.descend[1];
+
 function placeSprayerAt(world, t) {
   const a = attitude(t), s = world.sprayer;
   world.turnedOffset = world.turnedOffset ?? centreFromSkid(s, attitudeAt(EV.turn[1]));
   world.hitCentreDir = world.hitCentreDir ?? hitCentreDirection(world);
-  placeOnSkid(s, t <= EV.hit ? slideGround(world, t, a.lift) : swingGround(world, t, a.lift), a);
+  if (t < 0) placeInFlight(s, setupSecond(t));
+  else placeOnSkid(s, t <= EV.hit ? slideGround(world, t, a.lift) : swingGround(world, t, a.lift), a);
   s.setSpin(turnsAt(SPIN_POINTS, t), levelAt(SPIN_POINTS, t));
   s.setBroken(5, t >= EV.rotor5Breaks);
 }
@@ -339,6 +344,14 @@ function addGroundDimension(root, from, to, color) {
   return dim;
 }
 
+// The about 9 m from the landing spot to the assistant (markup: a label with id "l9").
+const addNineMetres = (root) => addGroundDimension(root, PLACES.land, PLACES.assistant, COLORS.danger);
+function showNineMetres(stage, world, opacity) {
+  el('l9').style.opacity = opacity;
+  world.dim9.group.visible = opacity > 0;
+  pinLabel(stage, 'l9', world.dim9.mid, { anchor: 'below', dy: 10 });
+}
+
 // --- the transmitter overlay (markup: rc-panel.html) ------------------------------------------------------------
 // The right stick as the record gives it: [time, throttle -1..1, roll -1..1 (left negative)].
 const STICK_POINTS = [[-1, -0.6, 0], [0, -1, 0], [EV.stickCentre - 0.2, -1, 0], [EV.stickCentre, 0, 0], [EV.rollInput[0], 0, 0],
@@ -359,8 +372,9 @@ function showRc(t, { mode = 'ab', warn = true, rollZoom = 1, stick = stickAt(t) 
 }
 
 // --- before the accident: the spray run and the landing (title and setup beats) ----------------------------------
-// Seconds of the setup beat: flying the spray line toward the levee, then flown down by hand onto the landing spot.
-const FLIGHT = { sprayHeight_m: 4, lineFrom_z: -16, lineTo_z: -4, run: [0, 10], descend: [11.2, 19.0] };
+// Seconds of the setup beat: flying the spray line toward the levee, then flown down by hand onto the landing spot. The
+// landing (descend's end) is event second 0: the setup stops just before it and "reconstruction" lands the machine.
+const FLIGHT = { sprayHeight_m: 4, lineFrom_z: -16, lineTo_z: -4, run: [0, 12], descend: [12.5, 29.9] };
 
 function flightPosition(t) {
   const F = FLIGHT, run = easeIO(seg(t, ...F.run)), down = easeIO(seg(t, ...F.descend));
