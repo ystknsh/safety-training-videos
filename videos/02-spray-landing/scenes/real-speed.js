@@ -1,5 +1,5 @@
 // The accident at its real speed, shared by two beats: "reconstruction" (from just before the landing to just after
-// the hit, mostly without narration) and "impact" (the rest, while the injuries are told). The time code counts from
+// the hit, its narration telling the motion as it happens) and "impact" (the rest, while the injuries are told). The time code counts from
 // the landing (05:38:05).
 // [event second, caption], at real speed; after the hit the hit caption, then the crash stop.
 const REAL_CAPTIONS = [
