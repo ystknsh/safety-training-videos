@@ -151,7 +151,7 @@ function hitCentreDirection(world) {
 
 // Before the landing (event time below 0) the machine is still flying the setup's spray run and descent, so the setup
 // and the accident run on one clock and the landing flows straight into the accident.
-const setupSecond = (te) => te + FLIGHT.descend[1];
+const setupSecond = (te) => te + FLIGHT.landAt;
 
 function placeSprayerAt(world, t) {
   const a = attitude(t), s = world.sprayer;
@@ -372,14 +372,16 @@ function showRc(t, { mode = 'ab', warn = true, rollZoom = 1, stick = stickAt(t) 
 }
 
 // --- before the accident: the spray run and the landing (title and setup beats) ----------------------------------
-// Seconds of the setup beat: flying the spray line toward the levee, then flown down by hand onto the landing spot. The
-// landing (descend's end) is event second 0: the setup stops just before it and "reconstruction" lands the machine.
-const FLIGHT = { sprayHeight_m: 4, lineFrom_z: -16, lineTo_z: -4, run: [0, 12], descend: [12.5, 29.9] };
+// Seconds of the setup beat: flying the spray line toward the levee, flown down by hand to just over the landing spot
+// (by the end of the narration's landing sentence), then settled the last few centimetres. The touchdown (landAt) is
+// event second 0: the setup stops just before it and "reconstruction" sets the machine down.
+const FLIGHT = { sprayHeight_m: 4, lineFrom_z: -16, lineTo_z: -4, run: [0, 12], descend: [12.5, 18.0], hover_m: 0.15, landAt: 29.9 };
 
 function flightPosition(t) {
-  const F = FLIGHT, run = easeIO(seg(t, ...F.run)), down = easeIO(seg(t, ...F.descend));
+  const F = FLIGHT, run = easeIO(seg(t, ...F.run)), down = easeIO(seg(t, ...F.descend)), settle = easeIO(seg(t, F.descend[1], F.landAt));
   const z = lerp(lerp(F.lineFrom_z, F.lineTo_z, run), PLACES.land[1], down);
-  return new THREE.Vector3(PLACES.land[0], lerp(F.sprayHeight_m, SPRAYER.landedHeight_m, down), z);
+  const y = lerp(F.sprayHeight_m, SPRAYER.landedHeight_m + F.hover_m, down) - F.hover_m * settle;
+  return new THREE.Vector3(PLACES.land[0], y, z);
 }
 
 // The machine in level flight (nose north) at setup time t, rotors at full speed.
