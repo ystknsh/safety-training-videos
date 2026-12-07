@@ -16,7 +16,7 @@ function showLog(te) {
 const SCENE = {
   build(root) {
     const world = buildStage(root);
-    world.clock = (t) => levelAt(SLOW_CLOCK, t);
+    useEventClock(world, (t) => levelAt(SLOW_CLOCK, t));
     return world;
   },
   update: (world, t) => stageAt(world, t),

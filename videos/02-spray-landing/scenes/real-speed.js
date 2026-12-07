@@ -34,7 +34,7 @@ function viewRealSpeed(stage, world, te, camera) {
 const realSpeedScene = (clock, cameraAt) => ({
   build(root) {
     const world = buildStage(root);
-    world.clock = clock;
+    useEventClock(world, clock);
     return world;
   },
   update: (world, t) => stageAt(world, t),
